@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MYP GPA Calculator — School Markbands</title>
+<style>
+body {font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #f1f5f9; margin: 0; padding: 2rem;}
+h1 {text-align:center; color:#38bdf8; margin-bottom:0.25rem;}
+p.subtitle{text-align:center; color:#94a3b8; margin-top:0; margin-bottom:2rem;}
+table{width:100%; border-collapse:collapse; background:#1e293b; border-radius:12px; overflow:hidden; margin-bottom:1rem;}
+th,td{text-align:center; padding:0.75rem; border-bottom:1px solid #334155;}
+th{background:#0f172a; color:#e2e8f0; font-weight:600;}
+input,select{background:#334155; color:#f1f5f9; border:none; border-radius:6px; padding:0.4rem; width:100%; text-align:center;}
+input:focus,select:focus{outline:2px solid #38bdf8;}
+button{border:none; padding:0.4rem 0.8rem; border-radius:6px; cursor:pointer; font-weight:600;}
+button.danger{background:#ef4444; color:#fff;}
+button.ghost{background:#475569; color:#fff;}
+button.primary{background:#38bdf8; color:#000;}
+button.secondary{background:#64748b; color:#fff;}
+.results{display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:1rem; margin-top:1rem;}
+.card{background:#1e293b; padding:1rem; border-radius:10px; text-align:center;}
+.big{font-size:1.5rem; font-weight:700; color:#38bdf8;}
+.meter{height:6px; background:#334155; border-radius:4px; margin-top:0.25rem; overflow:hidden;}
+.meter div{height:100%; background:#38bdf8; width:0%; transition:width 0.3s;}
+.badge{background:#334155; border-radius:8px; padding:0.2rem 0.5rem; font-weight:600; display:inline-block;}
+.mini{text-align:center; color:#94a3b8; margin-top:1rem; font-size:0.85rem;}
+.row-actions{display:flex; gap:0.3rem; justify-content:center;}
+</style>
+</head>
+<body>
+<h1>MYP GPA Calculator</h1>
+<p class="subtitle">Each class has up to four criterion grades (A–D). Missing grades are ignored (not zeroed). Totals are scaled to a 32-point equivalent and mapped to MYP 1–7, letter, and GPA using your school markbands.</p>
+
+<div style="text-align:center; margin-bottom:1rem;">
+  <button id="addRow" class="primary">Add Class</button>
+  <button id="fillDemo" class="secondary">Fill Demo</button>
+  <button id="resetAll" class="danger">Reset</button>
+</div>
+
+<table aria-label="Classes table">
+<thead>
+<tr>
+<th>Class / Subject</th>
+<th>Crit A</th>
+<th>Crit B</th>
+<th>Crit C</th>
+<th>Crit D</th>
+<th>Total (/32)</th>
+<th>MYP (1–7)</th>
+<th>GPA (4.0)</th>
+<th>Weight</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody id="rows"></tbody>
+</table>
+
+<div class="results" aria-live="polite">
+  <div class="card"><h3>Weighted GPA (4.0)</h3><div class="big" id="weightedGPA">–</div><div class="meter"><div id="meterW"></div></div></div>
+  <div class="card"><h3>Unweighted GPA (4.0)</h3><div class="big" id="unweighted">–</div><div class="meter"><div id="meterU"></div></div></div>
+  <div class="card"><h3>Avg. MYP Score (1–7)</h3><div class="big" id="avgMyp">–</div></div>
+  <div class="card"><h3>Overall Letter</h3><div class="big"><span id="letter">–</span> <span class="badge" id="descriptor"> </span></div></div>
+</div>
+
+<p class="mini">Markbands used: <strong>28–32→7(A+, 4.3)</strong>, <strong>24–27→6(A, 4.0)</strong>, <strong>19–23→5(A−, 3.7)</strong>, <strong>15–18→4(B, 3.0)</strong>, <strong>10–14→3(C, 2.0)</strong>, <strong>6–9→2(D, 1.0)</strong>, <strong>1–5→1(F, 0.0)</strong>.</p>
+
+<script>
+const bands=[
+  {min:28,max:32,myp:7,letter:'A+',gpa:4.3,descriptor:'Outstanding'},
+  {min:24,max:27,myp:6,letter:'A',gpa:4.0,descriptor:'Excellent'},
+  {min:19,max:23,myp:5,letter:'A−',gpa:3.7,descriptor:'Very Good'},
+  {min:15,max:18,myp:4,letter:'B',gpa:3.0,descriptor:'Good'},
+  {min:10,max:14,myp:3,letter:'C',gpa:2.0,descriptor:'Satisfactory'},
+  {min:6,max:9,myp:2,letter:'D',gpa:1.0,descriptor:'Limited'},
+  {min:1,max:5,myp:1,letter:'F',gpa:0.0,descriptor:'Minimal'}
+];
+function lookupByTotal(t){
+  if(!Number.isFinite(t))return{myp:NaN,letter:'–',gpa:NaN,descriptor:''};
+  for(const b of bands){if(t>=b.min&&t<=b.max)return{...b};}
+  if(t===0)return{myp:1,letter:'F',gpa:0.0,descriptor:'Minimal'};
+  return{myp:NaN,letter:'–',gpa:NaN,descriptor:''};
+}
+const rowsEl=document.getElementById('rows');
+const weightedEl=document.getElementById('weightedGPA');
+const unweightedEl=document.getElementById('unweighted');
+const avgMypEl=document.getElementById('avgMyp');
+const letterEl=document.getElementById('letter');
+const descriptorEl=document.getElementById('descriptor');
+const meterW=document.getElementById('meterW');
+const meterU=document.getElementById('meterU');
+function mkSelect(){const s=document.createElement('select');s.innerHTML='<option value="">—</option>'+Array.from({length:8},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('');return s;}
+function addRow(sub='',grades=[null,null,null,null],w=1){const tr=document.createElement('tr');tr.innerHTML=`<td><input type=text value="${sub}"></td>${Array(4).fill('<td></td>').join('')}<td class=total>–</td><td class=myp>–</td><td class=gpa>–</td><td><input type=number min=0 step=1 value=${w}></td><td class=row-actions><button class=ghost up>↑</button><button class=ghost down>↓</button><button class=danger remove>Remove</button></td>`;rowsEl.appendChild(tr);tr.querySelectorAll('td:nth-child(n+2):nth-child(-n+5)').forEach((td,i)=>{const sel=mkSelect();if(grades[i]!=null)sel.value=grades[i];td.appendChild(sel);});tr.addEventListener('input',recalc);tr.addEventListener('change',recalc);tr.querySelector('.remove').onclick=()=>{tr.remove();recalc();};tr.querySelector('.up').onclick=()=>{if(tr.previousElementSibling)rowsEl.insertBefore(tr,tr.previousElementSibling);};tr.querySelector('.down').onclick=()=>{if(tr.nextElementSibling)rowsEl.insertBefore(tr.nextElementSibling,tr);};}
+function scaledTotal(grades){const valid=grades.filter(x=>Number.isFinite(x));if(valid.length===0)return NaN;const sum=valid.reduce((a,b)=>a+b,0);const scaled=sum/ (valid.length*8)*32;return scaled;}
+function recalc(){const trs=[...rowsEl.children];let gpas=[],myp=[],weighted=[];trs.forEach(tr=>{const grades=[...tr.querySelectorAll('select')].map(s=>s.value?+s.value:null);const weight=+tr.querySelector('input[type=number]').value||0;const total=scaledTotal(grades);const conv=lookupByTotal(total);tr.querySelector('.total').textContent=Number.isFinite(total)?total.toFixed(1):'–';tr.querySelector('.myp').textContent=Number.isFinite(conv.myp)?conv.myp:'–';tr.querySelector('.gpa').textContent=Number.isFinite(conv.gpa)?conv.gpa.toFixed(2):'–';if(Number.isFinite(conv.gpa)){gpas.push(conv.gpa);myp.push(conv.myp);if(weight>0)weighted.push({gpa:conv.gpa,weight});}});const uw=gpas.length?gpas.reduce((a,b)=>a+b)/gpas.length:NaN;const wavg=weighted.length?weighted.reduce((a,b)=>a+b.gpa*b.weight,0)/weighted.reduce((a,b)=>a+b.weight,0):NaN;const avgM=myp.length?myp.reduce((a,b)=>a+b)/myp.length:NaN;unweightedEl.textContent=Number.isFinite(uw)?uw.toFixed(2):'–';weightedEl.textContent=Number.isFinite(wavg)?wavg.toFixed(2):'–';meterU.style.width=Number.isFinite(uw)?uw/4.3*100+'%':'0%';meterW.style.width=Number.isFinite(wavg)?wavg/4.3*100+'%':'0%';avgMypEl.textContent=Number.isFinite(avgM)?avgM.toFixed(2):'–';if(Number.isFinite(wavg)){let best=bands.reduce((p,c)=>Math.abs(c.gpa-wavg)<Math.abs(p.gpa-wavg)?c:p);letterEl.textContent=best.letter;descriptorEl.textContent=best.descriptor;}else{letterEl.textContent='–';descriptorEl.textContent='';}}
+document.getElementById('addRow').onclick=()=>addRow();document.getElementById('resetAll').onclick=()=>{rowsEl.innerHTML='';recalc();};document.getElementById('fillDemo').onclick=()=>{rowsEl.innerHTML='';[['Mathematics',[7,7,6,7],2],['Language & Literature',[6,6,6,null],1],['Sciences',[6,5,6,6],1],['Individuals & Societies',[5,6,5,null],1],['Language Acquisition',[5,5,6,5],1],['Arts',[6,6,null,null],1],['Physical & Health Education',[7,7,7,7],1],['Design',[6,6,6,6],1]].forEach(([s,g,w])=>addRow(s,g,w));recalc();};for(let i=0;i<3;i++)addRow();recalc();
+</script>
+</body>
+</html>
